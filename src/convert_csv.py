@@ -9,11 +9,21 @@ def convert_to_german_format(value):
         return str(value).replace('.', ',')
     return value
 
+def convert_to_float(value):
+    if pd.notna(value):
+        return float(str(value).replace(',', '.'))
+    else:
+        return 0
+    return value
+
 def map_type_to_german(type_value):
     mapping = {
         'Buy': 'Kauf',
         'Sell': 'Verkauf',
-        'Dividend': 'Dividende'
+        'Dividend': 'Dividende',
+        'TransferIn': 'Einlage',
+        'TransferOut': 'Entnahme',
+        'Interest': 'Zinsen'
         # Add more mappings if necessary
     }
     return mapping.get(type_value, type_value)
@@ -27,10 +37,13 @@ def transform_data(input_df):
         parsed_date = parser.parse(row['datetime'])
         datum = parsed_date.strftime('%Y-%m-%dT%H:%M')
 
+        # Calculation of "wert" - in Portfolio Performance, this is the value after deducting taxes and fee
+        wert = convert_to_german_format(convert_to_float(row['amount']) - convert_to_float(row['tax']) - convert_to_float(row['fee']))
+
         output_df = pd.concat([output_df, pd.DataFrame([{
             'Datum': datum,
             'Typ': map_type_to_german(row['type']),
-            'Wert': convert_to_german_format(row['amount']),
+            'Wert': wert,
             'Buchungswährung': row['currency'],
             'Bruttobetrag': convert_to_german_format(row['price']),
             'Währung Bruttobetrag': row['currency'],
@@ -48,7 +61,8 @@ def transform_data(input_df):
     return output_df
 
 def write_output_csv(output_df, file_path):
-    output_df.to_csv(file_path, index=False, sep=';', encoding='iso-8859-1')
+    # Use UTF-8 to support characters like curly quotes and other punctuation
+    output_df.to_csv(file_path, index=False, sep=';', encoding='utf-8')
 
 # # Example usage
 # input_file = 'Sample.csv'  # Replace with the path to your input CSV file
